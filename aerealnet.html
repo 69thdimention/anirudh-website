@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AeRealNet: a segmentation network for aerial landing · Anirudh Shrivastava</title>
-<meta name="description" content="My own lightweight semantic segmentation network designed for drones looking down, not cars looking ahead.">
+<title>AeRealNet · Anirudh Shrivastava</title>
+<meta name="description" content="AeRealNet: a real-time semantic segmentation network for aerial landing-zone assessment by Anirudh Shrivastava; manuscript in preparation for journal submission.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -44,6 +44,9 @@ figcaption{font-size:13.5px;color:var(--mute);margin-top:4px}
 .g2,.g2v{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin:6px 0 14px;align-items:start}
 .g2 img{aspect-ratio:3/4;object-fit:cover}
 .g2v{grid-template-columns:minmax(0,.42fr) minmax(0,1fr)}@media(max-width:620px){.g2v{grid-template-columns:minmax(0,1fr)}.g2v figure:first-child{max-width:320px}}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0 14px}th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:center}td:first-child{text-align:left}
+h2{margin-top:36px}
+figure{margin:10px 0 18px}figure img{width:100%;border-radius:6px;display:block}figcaption{font-size:13.5px;color:var(--mute);margin-top:4px}
 footer{margin-top:48px;font-size:13.5px;color:var(--mute)}
 @media(max-width:520px){h1{font-size:30px}main{padding-top:32px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -63,13 +66,48 @@ ul.src{font-size:14px;color:var(--mute);padding-left:18px}
 <body>
 <main>
 <div class="crumbs"><a href="index.html">← Anirudh Shrivastava</a> / <a href="about.html">About me</a></div>
-<h1>AeRealNet: a segmentation network for aerial landing</h1>
-<p class="pm">Cranfield University (remote) · Aug 2026 – present · in development</p>
-<p class="ab">My own lightweight semantic segmentation network designed for drones looking down, not cars looking ahead.</p>
+<h1>AeRealNet: a real-time segmentation network for aerial landing</h1>
+<p class="pm">Anirudh Shrivastava · developed in my Computer Science minor specialisation project at PEC and continued in my remote research with Cranfield University · 2026 · <b>manuscript in preparation for journal submission</b></p>
+<p class="ab">A real-time network that colours every pixel of a drone's camera image by what it is, designed for drones looking down rather than cars looking ahead, and built to draw the edges of safe landing areas more precisely.</p>
 
-  <p>Most real-time segmentation networks are trained and designed for street-level driving images. A drone sees the ground from above at an angle, at changing heights, so I am designing AeRealNet specifically for aerial landing-zone segmentation. It belongs to the BiSeNet family of real-time networks, with a redesigned architecture aimed at landing decisions.</p>
-  <p>Architecture details will be shared after publication. I intend to release it openly as a base model for aerial segmentation. It is also the perception layer of my <a href="major-project.html">B.Tech major project</a>.</p>
+<h2>Status</h2>
+<p><b>At the publication stage.</b> The network, training and evaluation are complete, and I am writing the paper for journal submission. Its exact architecture will be published with the paper, so this page shows what it does and the results, not the full design. After publication I plan to release AeRealNet openly as a base model for aerial segmentation.</p>
 
+<h2>The problem: street-scene networks miss edges and small objects from the air</h2>
+<p>A drone choosing where to land needs <b>semantic segmentation</b>: a class for every pixel, so it knows which regions are road, grass, water, people or obstacles. Real-time networks such as BiSeNet were designed for street scenes from a car. From the air, people, animals and obstacles become tiny, and what matters most is the <b>edge</b> of each safe region, because the landing point keeps a safety distance from that edge.</p>
+<p>When I trained BiSeNetV1 on the AeroScapes aerial dataset, only <b>53.6%</b> of its predicted class edges were within 2 pixels of the true edge, and five small but critical classes stayed below 56% IoU: obstacle 17.1%, bike 30.3%, animal 42.8%, person 53.5%, drone 56.0%. At 30 m, one BiSeNet output cell covers about 34 cm of ground, and a whole person is only one or two cells.</p>
+<figure><img src="media/aereal-bisenet-failures.jpg" alt="BiSeNetV1 predictions and error maps on three aerial frames" loading="lazy"><figcaption>BiSeNetV1 on aerial validation frames: image, prediction, and errors in red. In the top frame the elephant breaks into fragments of animal, person and obstacle (28.7% image mIoU).</figcaption></figure>
+
+<h2>What AeRealNet changes</h2>
+<p>AeRealNet keeps what makes BiSeNet fast and replaces the parts that fail on aerial images:</p>
+<ul>
+  <li><b>Finer output.</b> It predicts at a quarter of the input resolution instead of an eighth, halving the size of each ground cell, from about 34 cm to 17 cm at 30 m.</li>
+  <li><b>Detail from the backbone.</b> Fine detail comes straight from the backbone's early features rather than from a separate branch.</li>
+  <li><b>Global context, cheaply.</b> A context module helps it tell apart large regions that look alike. It uses attention only on the smallest feature map, borrowing the strength of transformers without their cost.</li>
+  <li><b>Aligned upsampling.</b> Coarse features are aligned before they are merged, so class edges sit where they should.</li>
+  <li><b>Taught where edges are.</b> An extra head, used only during training, teaches the network where boundaries lie and adds nothing to its run time.</li>
+</ul>
+
+<h2>Results</h2>
+<p>Compared with BiSeNetV1 on the AeroScapes validation set, with identical training (648 frames):</p>
+<table>
+  <tr><th style="text-align:left">Measure</th><th>BiSeNetV1</th><th>AeRealNet</th><th>Change</th></tr>
+  <tr><td>Boundary F1, final epoch</td><td>52.22%</td><td><b>58.52%</b></td><td><b>+6.30</b></td></tr>
+  <tr><td>Boundary F1, best epoch</td><td>53.58%</td><td>57.94%</td><td>+4.36</td></tr>
+  <tr><td>Small-object mIoU</td><td>50.52%</td><td>53.60%</td><td>+3.09</td></tr>
+  <tr><td>mIoU, mean of last 5 evaluations</td><td>62.06%</td><td>63.60%</td><td>+1.54</td></tr>
+  <tr><td>mIoU, best epoch</td><td>65.40%</td><td>66.43%</td><td>+1.03</td></tr>
+  <tr><td>Person recall</td><td>67.3%</td><td>72.4%</td><td>+5.1</td></tr>
+  <tr><td>Parameters / GFLOPs</td><td>13.27 M / 53.1</td><td>16.29 M / 64.5</td><td>+23% / +21%</td></tr>
+</table>
+<p>The clearest gain is on <b>boundaries</b>, about 8% better in relative terms, and on <b>small objects</b>: boat +9.7, bike +7.3 and drone +3.7 IoU points. Person recall rises from 67.3% to 72.4%, which matters most for landing, since a missed person is the costliest error. The costs, reported honestly: about 21% more computation, overall pixel accuracy 1.3 points lower, and a weaker road class on strongly textured pavement.</p>
+<figure><img src="media/aereal-edges.jpg" alt="Predicted class edges of BiSeNetV1 and AeRealNet, and AeRealNet's boundary output" loading="lazy"><figcaption>Predicted class edges: BiSeNetV1 (left), AeRealNet (middle), and AeRealNet's boundary-head output (right). AeRealNet separates the two elephants, the fence posts and the path.</figcaption></figure>
+<figure><img src="media/aereal-elephant.jpg" alt="Image, ground truth, both networks' predictions and errors on an elephant frame" loading="lazy" style="max-width:640px"><figcaption>The same frame in full: AeRealNet reaches 95.1% image mIoU against BiSeNetV1's 93.3%, and its remaining errors sit almost only on boundaries.</figcaption></figure>
+
+<h2>From pixels to a landing decision</h2>
+<p>For landing, the twelve classes are grouped into three levels: <b>white</b> (safe and flat), <b>grey</b> (uncertain, such as vegetation or low-confidence pixels) and <b>black</b> (people, vehicles, animals, obstacles, buildings, trees and water, plus a safety margin around each). A Bayes filter keeps labels stable from frame to frame, and YOLO11 instance segmentation of people and vehicles is fused in as a safety-first hazard channel: one confident detector is enough to forbid an area.</p>
+<figure><img src="media/aereal-landability.jpg" alt="Four-panel output: detections, fused classes, landability mask and mask on frame" loading="lazy"><figcaption>One frame of the AeRealNet pipeline: input with YOLO detections, fused classes, the landability mask, and the mask on the camera frame (green safe, amber maybe, red no-go).</figcaption></figure>
+<p>This landability mask is what my <a href="major-project.html">B.Tech major project</a> uses to choose a landing point and land a quadrotor on it in gusty wind. The network itself grew out of the limits I found in my <a href="autonomous-landing.html">flight tests at Cranfield</a>.</p>
 <footer>Anirudh Shrivastava · Punjab Engineering College, Chandigarh · <a href="mailto:anirudhshrivastava25@gmail.com">anirudhshrivastava25@gmail.com</a> · <a href="index.html">Home</a></footer>
 </main>
 </body>
