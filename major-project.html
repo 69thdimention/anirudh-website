@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Autonomous UAV landing and gust-resilient navigation · Anirudh Shrivastava</title>
+<title>AeRealNet-Land major project · Anirudh Shrivastava</title>
 <meta name="description" content="Brings my Cranfield landing research to a PEC drone, with simulation of the landing approach under gusts.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&display=swap" rel="stylesheet">
@@ -63,15 +63,28 @@ ul.src{font-size:14px;color:var(--mute);padding-left:18px}
 <body>
 <main>
 <div class="crumbs"><a href="index.html">← Anirudh Shrivastava</a> / <a href="about.html">About me</a></div>
-<h1>Autonomous UAV landing and gust-resilient navigation</h1>
-<p class="pm">B.Tech major project · PEC · 2026 · Supervisor: Dr T. K. Jindal</p>
-<p class="ab">Brings my Cranfield landing research to a PEC drone, with simulation of the landing approach under gusts.</p>
-
-  <ul>
-    <li><b>Level 1, perception.</b> <a href="aerealnet.html">AeRealNet</a> segmentation as the eyes of a Pixhawk multirotor.</li>
-    <li><b>Level 2, simulation.</b> A MATLAB and Simulink drone model and environment to test the landing algorithm and a gust-correction navigation system: loiter to find the best spot, then make a stabilised descent.</li>
-  </ul>
-
+<h1>AeRealNet-Land: vision-based safe landing of a quadrotor, with gust assessment</h1>
+<p class="pm">B.Tech major project · Department of Aerospace Engineering, PEC · Aug – Dec 2026 · Supervisor: Dr T. K. Jindal · with Kaustub Srivastava</p>
+<p class="ab">A drone that has to land away from its take-off point decides for itself where the ground is safe, picks a landing point there, and lands on it accurately, even in strong gusts.</p>
+<h2>Part I: where is it safe?</h2>
+<p>My <a href="aerealnet.html">AeRealNet</a> segmentation network, fused with YOLO11 detection of people and vehicles, turns each camera frame into a <b>landability mask</b>: white for safe and flat, grey for uncertain, black for unlandable. The project also explains why a real-time CNN beats a transformer on a drone's own computer: on the same CPU, SegFormer-B0 took 2.9 times as long per frame as BiSeNetV1, even though it needs fewer operations.</p>
+<h2>Part II: landing there</h2>
+<ul>
+<li><b>Choosing the point.</b> Thin grey boundary lines are ignored, only white ground is used, and a chessboard <b>distance transform</b> finds the centre of the largest area where the drone's footprint (0.572 m, an F450 with 10-inch propellers) plus a 0.5 m margin fits. At 30 m altitude it found a valid point in all 379 frames of the AeRealNet result video, in 7.3 ms per frame, and converted it to metres and GPS.</li>
+<li><b>Guiding the descent.</b> A companion-computer state machine flies the drone over the point and descends inside a shrinking cone, with height-dependent descent rates. It holds and re-centres when pushed outside the cone, goes around after a large deviation, and climbs for a wider view if the target is lost.</li>
+<li><b>Testing with the real flight software.</b> The landing was flown in software-in-the-loop (SITL) simulation with ArduCopter 4.5, the same code that runs on the team's Pixhawk, over calm air, wind, turbulence, gusts and target loss.</li>
+</ul>
+<h2>Results</h2>
+<ul>
+<li>All <b>60 SITL landings</b> touched down inside the reserved 1.57 m square. The largest touchdown error in any scenario was <b>0.083 m</b>.</li>
+<li>A <b>7 m/s gust</b> at 2 m pushed the drone about 1 m away; it held height, returned and touched down 0.020 m from the point.</li>
+<li>A <b>15 m/s gust</b> at 4 m, stronger than the drone can hold at its 30° tilt limit, blew it 9.3 m away. It went around, re-centred and landed 0.024 m from the point.</li>
+<li>Losing the camera target for 7 s at 8 m added about 9 s and no error.</li>
+<li>A MATLAB model assessed the tilt needed in steady wind and the effect of discrete gusts on touchdown.</li>
+</ul>
+<p class="note">In SITL the camera measurement was simulated as the true point plus noise, so these errors describe the guidance and the autopilot, not the vision.</p>
+<h2>Hardware</h2>
+<p>The team's F450 quadrotor: four A2212 1000 KV motors with 10 × 4.5 inch propellers, a Pixhawk 2.4.8 flight controller, a NEO-7M GPS, and a Raspberry Pi with a downward camera proposed as the companion computer.</p>
 <footer>Anirudh Shrivastava · Punjab Engineering College, Chandigarh · <a href="mailto:anirudhshrivastava25@gmail.com">anirudhshrivastava25@gmail.com</a> · <a href="index.html">Home</a></footer>
 </main>
 </body>
